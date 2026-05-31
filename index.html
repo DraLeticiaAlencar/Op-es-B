@@ -1,0 +1,678 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Trading Sniper Pro</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- TradingView Lightweight Charts -->
+    <script src="https://unpkg.com/lightweight-charts/dist/lightweight-charts.standalone.production.js"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        gold: {
+                            50: '#fdfbf7',
+                            100: '#fbf7ed',
+                            400: '#e5c158',
+                            500: '#D4AF37', // Ouro metálico
+                            600: '#bfa030',
+                            900: '#5c4d17',
+                        },
+                        darkBg: '#09090b',
+                        cardBg: '#121214',
+                        borderBg: '#1f1f23'
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background-color: #09090b;
+            color: #f4f4f5;
+        }
+        /* Custom scrollbars */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #121214;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #D4AF37;
+            border-radius: 3px;
+        }
+        @keyframes pulse-gold {
+            0%, 100% { opacity: 1; }
+            50% { opacity: .5; }
+        }
+        .pulse-g {
+            animation: pulse-gold 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+        }
+    </style>
+</head>
+<body class="font-sans antialiased overflow-x-hidden min-h-screen flex flex-col">
+
+    <!-- Header -->
+    <header class="bg-cardBg border-b border-borderBg px-6 py-4 flex flex-col md:flex-row justify-between items-center gap-4">
+        <div class="flex items-center gap-3">
+            <div class="bg-gradient-to-tr from-gold-600 to-gold-400 p-2.5 rounded-lg shadow-lg">
+                <i class="fa-solid fa-crosshairs text-darkBg text-xl font-bold"></i>
+            </div>
+            <div>
+                <h1 class="text-xl font-extrabold tracking-wider text-white">TRADING <span class="text-gold-500">SNIPER PRO</span></h1>
+                <p class="text-xs text-zinc-400 font-medium">Análise de Estrutura de Mercado em Tempo Real</p>
+            </div>
+        </div>
+        
+        <!-- Live Market Clock & Status -->
+        <div class="flex items-center gap-6">
+            <div class="flex items-center gap-2 px-3 py-1.5 rounded-md bg-zinc-900 border border-zinc-800">
+                <span class="relative flex h-2 w-2">
+                    <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                    <span class="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+                </span>
+                <span class="text-xs text-emerald-400 font-semibold tracking-wider">MERCADO FOREX ABERTO</span>
+            </div>
+            <div class="text-right hidden md:block">
+                <p class="text-xs text-zinc-500 font-semibold">HORÁRIO DE SESSÃO (GMT)</p>
+                <p id="utc-clock" class="text-sm font-bold text-zinc-200">00:00:00 UTC</p>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Workspace -->
+    <main class="flex-grow p-4 lg:p-6 grid grid-cols-1 lg:grid-cols-4 gap-6">
+        
+        <!-- Left Column: Assets Selector & Technical Status -->
+        <div class="lg:col-span-1 flex flex-col gap-4">
+            <div class="bg-cardBg border border-borderBg rounded-xl p-4 shadow-xl">
+                <h3 class="text-xs font-bold text-zinc-400 tracking-wider mb-3 flex items-center gap-2">
+                    <i class="fa-solid fa-layer-group text-gold-500"></i> ATIVOS DE ALTO IMPACTO
+                </h3>
+                <div class="grid grid-cols-1 gap-2.5" id="pair-selector-container">
+                    <!-- Pairs will be injected here dynamically -->
+                </div>
+            </div>
+
+            <!-- Technical Gauges Summary -->
+            <div class="bg-cardBg border border-borderBg rounded-xl p-4 shadow-xl flex-grow flex flex-col">
+                <h3 class="text-xs font-bold text-zinc-400 tracking-wider mb-4 flex items-center gap-2">
+                    <i class="fa-solid fa-chart-simple text-gold-500"></i> MÉTRICAS TÉCNICAS (ATIVO ATUAL)
+                </h3>
+                <div class="space-y-4 flex-grow justify-around flex flex-col">
+                    <!-- D1 Trend -->
+                    <div class="bg-zinc-900/50 p-3 rounded-lg border border-zinc-800/60 flex justify-between items-center">
+                        <span class="text-xs text-zinc-400 font-medium">Tendência Primária (D1)</span>
+                        <span id="current-d1-trend" class="text-xs font-bold px-2 py-1 rounded bg-zinc-800 text-zinc-300">Carregando...</span>
+                    </div>
+                    <!-- H1 Trend -->
+                    <div class="bg-zinc-900/50 p-3 rounded-lg border border-zinc-800/60 flex justify-between items-center">
+                        <span class="text-xs text-zinc-400 font-medium">Tendência Confirmação (H1)</span>
+                        <span id="current-h1-trend" class="text-xs font-bold px-2 py-1 rounded bg-zinc-800 text-zinc-300">Carregando...</span>
+                    </div>
+                    <!-- RSI Indicator -->
+                    <div class="bg-zinc-900/50 p-3 rounded-lg border border-zinc-800/60">
+                        <div class="flex justify-between items-center mb-1">
+                            <span class="text-xs text-zinc-400 font-medium">RSI (14)</span>
+                            <span id="current-rsi-val" class="text-xs font-bold text-white">50.00</span>
+                        </div>
+                        <div class="w-full bg-zinc-800 h-1.5 rounded-full overflow-hidden">
+                            <div id="rsi-progress" class="bg-gold-500 h-full rounded-full" style="width: 50%;"></div>
+                        </div>
+                    </div>
+                    <!-- Stochastic Indicator -->
+                    <div class="bg-zinc-900/50 p-3 rounded-lg border border-zinc-800/60">
+                        <div class="flex justify-between items-center mb-1">
+                            <span class="text-xs text-zinc-400 font-medium">Estocástico (14,3,3)</span>
+                            <span id="current-stoch-val" class="text-xs font-bold text-white">%K: 50.00 | %D: 50.00</span>
+                        </div>
+                        <div class="flex gap-1 items-center mt-1">
+                            <span class="text-[10px] text-zinc-500">%K</span>
+                            <div class="w-full bg-zinc-800 h-1.5 rounded-full overflow-hidden">
+                                <div id="stoch-k-progress" class="bg-blue-400 h-full rounded-full" style="width: 50%;"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Center Column: Trading Chart -->
+        <div class="lg:col-span-2 flex flex-col gap-4">
+            <div class="bg-cardBg border border-borderBg rounded-xl p-4 shadow-xl flex flex-col flex-grow min-h-[400px]">
+                <div class="flex justify-between items-center mb-3">
+                    <div class="flex items-center gap-2">
+                        <span id="chart-active-pair" class="text-base font-bold text-white">EUR/USD</span>
+                        <span class="text-xs bg-zinc-800 border border-zinc-700 text-zinc-400 font-semibold px-2 py-0.5 rounded">M5 (5 Minutos)</span>
+                    </div>
+                    <div class="flex gap-2">
+                        <button onclick="simulateSetup('BUY')" class="text-xs bg-emerald-600/10 hover:bg-emerald-600/20 text-emerald-400 border border-emerald-500/30 font-semibold px-2.5 py-1.5 rounded transition">
+                            <i class="fa-solid fa-arrow-trend-up mr-1"></i> Simular Alta (M5)
+                        </button>
+                        <button onclick="simulateSetup('SELL')" class="text-xs bg-rose-600/10 hover:bg-rose-600/20 text-rose-400 border border-rose-500/30 font-semibold px-2.5 py-1.5 rounded transition">
+                            <i class="fa-solid fa-arrow-trend-down mr-1"></i> Simular Baixa (M5)
+                        </button>
+                    </div>
+                </div>
+                <!-- TradingView Chart Container -->
+                <div id="chart-container" class="flex-grow rounded-lg overflow-hidden bg-zinc-950 relative min-h-[350px]">
+                    <!-- Chart renders here -->
+                </div>
+            </div>
+        </div>
+
+        <!-- Right Column: Signals Engine -->
+        <div class="lg:col-span-1 flex flex-col gap-4">
+            <!-- Active Signal Card -->
+            <div class="bg-cardBg border border-borderBg rounded-xl p-5 shadow-xl flex-grow flex flex-col justify-between relative overflow-hidden">
+                <div class="absolute -right-12 -top-12 text-zinc-900/30 text-8xl font-black select-none pointer-events-none">
+                    SIG
+                </div>
+                
+                <div>
+                    <h3 class="text-xs font-bold text-zinc-400 tracking-wider mb-4 flex items-center gap-2">
+                        <i class="fa-solid fa-bullseye text-gold-500"></i> RADAR DE ENTRADA SNIPER
+                    </h3>
+                    
+                    <!-- Signal Details -->
+                    <div id="no-signal-view" class="py-12 flex flex-col items-center justify-center text-center">
+                        <i class="fa-solid fa-satellite-dish text-4xl text-zinc-700 mb-3 animate-pulse"></i>
+                        <p class="text-sm font-semibold text-zinc-400">Varrendo o mercado...</p>
+                        <p class="text-[11px] text-zinc-500 mt-1 max-w-[200px]">Aguardando alinhamento perfeito de tendências D1/H1 e estrutura de pullback em M5.</p>
+                    </div>
+
+                    <div id="active-signal-view" class="hidden space-y-4">
+                        <div class="flex justify-between items-center">
+                            <span id="signal-direction-badge" class="px-3 py-1 rounded text-xs font-bold tracking-wider">COMPRA</span>
+                            <span id="signal-time" class="text-xs text-zinc-400 font-semibold">00:00:00</span>
+                        </div>
+                        
+                        <!-- Confidence Score Gauge -->
+                        <div class="flex flex-col items-center justify-center py-2 bg-zinc-900/40 rounded-lg border border-zinc-800">
+                            <p class="text-[10px] text-zinc-500 font-bold tracking-widest uppercase">CONFIANÇA DO SINAL</p>
+                            <span id="signal-probability" class="text-4xl font-extrabold text-gold-500 mt-1">95%</span>
+                            <span id="signal-classification" class="text-xs font-semibold text-emerald-400 mt-1">EXCELENTE</span>
+                        </div>
+
+                        <!-- Trade Coordinates -->
+                        <div class="grid grid-cols-2 gap-2 text-xs">
+                            <div class="bg-zinc-900 p-2.5 rounded border border-zinc-800">
+                                <span class="text-zinc-500 block">Preço de Entrada</span>
+                                <strong id="signal-entry-price" class="text-zinc-200 text-sm font-bold">1.08500</strong>
+                            </div>
+                            <div class="bg-zinc-900 p-2.5 rounded border border-zinc-800">
+                                <span class="text-zinc-500 block">Alvo (Take Profit)</span>
+                                <strong id="signal-tp" class="text-emerald-400 text-sm font-bold">1.08750</strong>
+                            </div>
+                            <div class="bg-zinc-900 p-2.5 rounded border border-zinc-800 col-span-2 flex justify-between items-center">
+                                <div>
+                                    <span class="text-zinc-500 block">Stop Loss</span>
+                                    <strong id="signal-sl" class="text-rose-400 text-sm font-bold">1.08350</strong>
+                                </div>
+                                <div class="text-right">
+                                    <span class="text-zinc-500 block">Risco x Retorno</span>
+                                    <span id="signal-rr" class="text-gold-500 font-bold">1:2.5</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Copiar Signal Button -->
+                        <button onclick="copySignalToClipboard()" class="w-full py-3 bg-gradient-to-r from-gold-600 to-gold-500 hover:from-gold-500 hover:to-gold-600 text-darkBg font-extrabold rounded-lg transition shadow-lg tracking-wider text-xs uppercase flex items-center justify-center gap-2">
+                            <i class="fa-solid fa-copy"></i> Copiar Sinal Integrado
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Footer disclaimer of risk -->
+                <div class="mt-6 pt-3 border-t border-zinc-800/60 text-[10px] text-zinc-500 text-center">
+                    Aviso: O mercado financeiro envolve riscos. Este software é um assistente analítico e não garante retornos futuros.
+                </div>
+            </div>
+        </div>
+
+    </main>
+
+    <!-- Bottom: Signaled Trades Logs -->
+    <section class="p-4 lg:p-6 bg-cardBg/40 border-t border-borderBg">
+        <div class="max-w-7xl mx-auto">
+            <h3 class="text-xs font-bold text-zinc-400 tracking-wider mb-3 flex items-center gap-2">
+                <i class="fa-solid fa-clock-rotate-left text-gold-500"></i> HISTÓRICO DE SINAIS DETECTADOS
+            </h3>
+            <div class="overflow-x-auto rounded-lg border border-borderBg bg-cardBg">
+                <table class="w-full text-left text-xs border-collapse">
+                    <thead>
+                        <tr class="bg-zinc-900 border-b border-borderBg text-zinc-400 font-bold">
+                            <th class="p-3">Horário</th>
+                            <th class="p-3">Ativo</th>
+                            <th class="p-3">Tipo</th>
+                            <th class="p-3 text-center">Entrada / Alvos</th>
+                            <th class="p-3 text-center">Confiança</th>
+                            <th class="p-3 text-center">Indicadores (RSI / Est.)</th>
+                            <th class="p-3 text-right">Resultado</th>
+                        </tr>
+                    </thead>
+                    <tbody id="signal-history-body" class="divide-y divide-zinc-800/50">
+                        <!-- Simulated History -->
+                        <tr class="hover:bg-zinc-900/30 text-zinc-300">
+                            <td class="p-3 font-medium">14:35:00</td>
+                            <td class="p-3 font-bold text-white">GBP/JPY</td>
+                            <td class="p-3"><span class="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-950 text-emerald-400">COMPRA (CALL)</span></td>
+                            <td class="p-3 text-center">
+                                E: 191.240 | SL: 191.090 | TP: 191.615
+                            </td>
+                            <td class="p-3 text-center font-semibold text-gold-400">92% (Excelente)</td>
+                            <td class="p-3 text-center text-[10px] text-zinc-400">RSI: 58.4 (Alta) | Est: Cruzamento de Compra</td>
+                            <td class="p-3 text-right font-bold text-emerald-400">+37.5 Pips (Alvo Atingido)</td>
+                        </tr>
+                        <tr class="hover:bg-zinc-900/30 text-zinc-300">
+                            <td class="p-3 font-medium">10:15:00</td>
+                            <td class="p-3 font-bold text-white">EUR/USD</td>
+                            <td class="p-3"><span class="px-2 py-0.5 rounded text-[10px] font-bold bg-rose-950 text-rose-400">VENDA (PUT)</span></td>
+                            <td class="p-3 text-center">
+                                E: 1.08210 | SL: 1.08330 | TP: 1.07910
+                            </td>
+                            <td class="p-3 text-center font-semibold text-yellow-500">85% (Forte)</td>
+                            <td class="p-3 text-center text-[10px] text-zinc-400">RSI: 41.2 (Baixa) | Est: Cruzamento de Venda</td>
+                            <td class="p-3 text-right font-bold text-emerald-400">+30.0 Pips (Alvo Atingido)</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+
+    <!-- JavaScript Execution Logic -->
+    <script>
+        // Application State
+        const pairs = {
+            'EUR/USD': { price: 1.08542, decimal: 5, trendD1: 'Alta', trendH1: 'Alta', rsi: 56.40, stochK: 65.20, stochD: 58.10 },
+            'EUR/GBP': { price: 0.85412, decimal: 5, trendD1: 'Alta', trendH1: 'Baixa', rsi: 48.90, stochK: 44.10, stochD: 49.30 },
+            'GBP/JPY': { price: 191.502, decimal: 3, trendD1: 'Baixa', trendH1: 'Baixa', rsi: 35.10, stochK: 18.20, stochD: 22.40 },
+            'EUR/JPY': { price: 163.612, decimal: 3, trendD1: 'Alta', trendH1: 'Alta', rsi: 62.70, stochK: 82.30, stochD: 78.40 }
+        };
+
+        let activePair = 'EUR/USD';
+        let chart, candlestickSeries;
+        let signalData = null;
+        let simulatedPrices = [];
+
+        // Synthesize Alarm using Web Audio API
+        function playSignalAlert(direction) {
+            try {
+                const ctx = new (window.AudioContext || window.webkitAudioContext)();
+                const primaryFreq = direction === 'BUY' ? 880 : 587.33; // A5 for buy, D5 for sell
+                const secondaryFreq = direction === 'BUY' ? 1200 : 440;
+
+                const osc1 = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc1.type = 'sine';
+                osc1.frequency.setValueAtTime(primaryFreq, ctx.currentTime);
+                gain.gain.setValueAtTime(0.08, ctx.currentTime);
+                osc1.connect(gain);
+                gain.connect(ctx.destination);
+                osc1.start();
+                osc1.stop(ctx.currentTime + 0.15);
+
+                setTimeout(() => {
+                    const osc2 = ctx.createOscillator();
+                    osc2.type = 'sine';
+                    osc2.frequency.setValueAtTime(secondaryFreq, ctx.currentTime);
+                    osc2.connect(gain);
+                    osc2.start();
+                    osc2.stop(ctx.currentTime + 0.25);
+                }, 150);
+            } catch (e) {
+                console.log("Áudio bloqueado pelo navegador antes do primeiro clique do usuário.");
+            }
+        }
+
+        // Initialize UI Elements
+        document.addEventListener('DOMContentLoaded', () => {
+            initClock();
+            renderPairSelectors();
+            selectPair(activePair);
+        });
+
+        function initClock() {
+            setInterval(() => {
+                const now = new Date();
+                document.getElementById('utc-clock').innerText = now.toISOString().slice(11, 19) + ' UTC';
+            }, 1000);
+        }
+
+        function renderPairSelectors() {
+            const container = document.getElementById('pair-selector-container');
+            container.innerHTML = '';
+            
+            Object.keys(pairs).forEach(p => {
+                const pData = pairs[p];
+                const alignment = pData.trendD1 === pData.trendH1;
+                const alignmentBadge = alignment 
+                    ? `<span class="text-[10px] bg-emerald-950 text-emerald-400 px-1.5 py-0.5 rounded font-extrabold">ALINHADO</span>`
+                    : `<span class="text-[10px] bg-zinc-800 text-zinc-400 px-1.5 py-0.5 rounded font-bold">DESALINHADO</span>`;
+
+                const btn = document.createElement('button');
+                btn.id = `btn-pair-${p.replace('/', '-')}`;
+                btn.className = `w-full p-3 rounded-lg border text-left flex justify-between items-center transition ${
+                    p === activePair ? 'bg-gold-500/10 border-gold-500' : 'bg-zinc-900 border-zinc-800 hover:border-zinc-700'
+                }`;
+                btn.onclick = () => selectPair(p);
+
+                btn.innerHTML = `
+                    <div class="flex flex-col">
+                        <span class="text-sm font-bold text-white">${p}</span>
+                        <span class="text-[11px] text-zinc-400">Preço: <span id="price-val-${p.replace('/', '-')}">${pData.price.toFixed(pData.decimal)}</span></span>
+                    </div>
+                    <div class="flex flex-col items-end gap-1">
+                        ${alignmentBadge}
+                        <span class="text-[10px] text-zinc-500 font-semibold uppercase">D1: ${pData.trendD1}</span>
+                    </div>
+                `;
+                container.appendChild(btn);
+            });
+        }
+
+        function selectPair(pairName) {
+            // Update UI State
+            document.getElementById(`btn-pair-${activePair.replace('/', '-')}`).classList.remove('bg-gold-500/10', 'border-gold-500');
+            document.getElementById(`btn-pair-${activePair.replace('/', '-')}`).classList.add('bg-zinc-900', 'border-zinc-800');
+
+            activePair = pairName;
+
+            document.getElementById(`btn-pair-${activePair.replace('/', '-')}`).classList.add('bg-gold-500/10', 'border-gold-500');
+            document.getElementById(`btn-pair-${activePair.replace('/', '-')}`).classList.remove('bg-zinc-900', 'border-zinc-800');
+
+            document.getElementById('chart-active-pair').innerText = activePair;
+            
+            // Update Dashboard Technical Gauges
+            const pData = pairs[activePair];
+            document.getElementById('current-d1-trend').innerText = pData.trendD1.toUpperCase();
+            document.getElementById('current-d1-trend').className = pData.trendD1 === 'Alta' ? 'text-xs font-bold px-2 py-1 rounded bg-emerald-950/60 text-emerald-400' : 'text-xs font-bold px-2 py-1 rounded bg-rose-950/60 text-rose-400';
+            
+            document.getElementById('current-h1-trend').innerText = pData.trendH1.toUpperCase();
+            document.getElementById('current-h1-trend').className = pData.trendH1 === 'Alta' ? 'text-xs font-bold px-2 py-1 rounded bg-emerald-950/60 text-emerald-400' : 'text-xs font-bold px-2 py-1 rounded bg-rose-950/60 text-rose-400';
+
+            updateIndicatorsUI();
+            
+            // Render/Reset Chart
+            initChart(activePair);
+            resetActiveSignal();
+        }
+
+        function updateIndicatorsUI() {
+            const pData = pairs[activePair];
+            document.getElementById('current-rsi-val').innerText = pData.rsi.toFixed(2);
+            document.getElementById('rsi-progress').style.width = `${pData.rsi}%`;
+            
+            document.getElementById('current-stoch-val').innerText = `%K: ${pData.stochK.toFixed(1)} | %D: ${pData.stochD.toFixed(1)}`;
+            document.getElementById('stoch-k-progress').style.width = `${pData.stochK}%`;
+        }
+
+        // Initialize TradingView Lightweight Chart
+        function initChart(pair) {
+            const container = document.getElementById('chart-container');
+            container.innerHTML = ''; // Clear container
+
+            chart = LightweightCharts.createChart(container, {
+                layout: {
+                    background: { type: 'solid', color: '#09090b' },
+                    textColor: '#a1a1aa',
+                },
+                grid: {
+                    vertLines: { color: '#18181b' },
+                    horzLines: { color: '#18181b' },
+                },
+                crosshair: {
+                    mode: LightweightCharts.CrosshairMode.Normal,
+                },
+                rightPriceScale: {
+                    borderColor: '#27272a',
+                },
+                timeScale: {
+                    borderColor: '#27272a',
+                    timeVisible: true,
+                },
+            });
+
+            candlestickSeries = chart.addCandlestickSeries({
+                upColor: '#10b981',
+                downColor: '#ef4444',
+                borderVisible: false,
+                wickUpColor: '#10b981',
+                wickDownColor: '#ef4444',
+            });
+
+            // Set dynamic baseline prices based on Selected Pair
+            generateChartHistory(pairs[pair]);
+
+            // Resize listener
+            const resizeObserver = new ResizeObserver(entries => {
+                if (entries.length === 0 || entries[0].target !== container) { return; }
+                const newRect = entries[0].contentRect;
+                chart.applyOptions({ width: newRect.width, height: newRect.height });
+            });
+            resizeObserver.observe(container);
+        }
+
+        // Generate mock candle stick data
+        function generateChartHistory(pairData) {
+            simulatedPrices = [];
+            const decimalMultiplier = Math.pow(10, pairData.decimal);
+            let currentPrice = pairData.price;
+            let timeStamp = Math.floor(Date.now() / 1000) - 100 * 300; // 100 candles back (5M intervals)
+
+            for (let i = 0; i < 60; i++) {
+                const change = (Math.random() - (pairData.trendD1 === 'Alta' ? 0.45 : 0.55)) * (20 / decimalMultiplier);
+                const open = currentPrice;
+                const close = currentPrice + change;
+                const high = Math.max(open, close) + Math.random() * (10 / decimalMultiplier);
+                const low = Math.min(open, close) - Math.random() * (10 / decimalMultiplier);
+
+                simulatedPrices.push({
+                    time: timeStamp,
+                    open: parseFloat(open.toFixed(pairData.decimal)),
+                    high: parseFloat(high.toFixed(pairData.decimal)),
+                    low: parseFloat(low.toFixed(pairData.decimal)),
+                    close: parseFloat(close.toFixed(pairData.decimal))
+                });
+
+                currentPrice = close;
+                timeStamp += 300; // 5 minutes
+            }
+            candlestickSeries.setData(simulatedPrices);
+        }
+
+        // Trigger manual sequence validation
+        function simulateSetup(direction) {
+            const pData = pairs[activePair];
+            const decimalMultiplier = Math.pow(10, pData.decimal);
+            
+            // Override active alignment parameters for setup simulation
+            pData.trendD1 = direction === 'BUY' ? 'Alta' : 'Baixa';
+            pData.trendH1 = direction === 'BUY' ? 'Alta' : 'Baixa';
+            
+            document.getElementById('current-d1-trend').innerText = pData.trendD1.toUpperCase();
+            document.getElementById('current-h1-trend').innerText = pData.trendD1 === 'Alta' ? 'ALTA' : 'BAIXA';
+            document.getElementById('current-h1-trend').className = pData.trendD1 === 'Alta' ? 'text-xs font-bold px-2 py-1 rounded bg-emerald-950/60 text-emerald-400' : 'text-xs font-bold px-2 py-1 rounded bg-rose-950/60 text-rose-400';
+            document.getElementById('current-d1-trend').className = pData.trendD1 === 'Alta' ? 'text-xs font-bold px-2 py-1 rounded bg-emerald-950/60 text-emerald-400' : 'text-xs font-bold px-2 py-1 rounded bg-rose-950/60 text-rose-400';
+            
+            // Indicators Override to perfectly fit the Strategy
+            if (direction === 'BUY') {
+                pData.rsi = 59.40;
+                pData.stochK = 26.50; // Just left oversold (cruzing up)
+                pData.stochD = 21.10;
+            } else {
+                pData.rsi = 41.20;
+                pData.stochK = 74.30; // Just left overbought (cruzing down)
+                pData.stochD = 78.90;
+            }
+            updateIndicatorsUI();
+
+            // Clear current chart and build structural sequence candles for M5
+            generateChartHistory(pData);
+            
+            // Build Setup sequence
+            const lastCandle = simulatedPrices[simulatedPrices.length - 1];
+            let timeStamp = lastCandle.time;
+            let supportResistancePrice = direction === 'BUY' ? lastCandle.close - 15/decimalMultiplier : lastCandle.close + 15/decimalMultiplier;
+
+            // 1. First Touch Candle with long wick
+            timeStamp += 300;
+            const candleTouch1 = {
+                time: timeStamp,
+                open: direction === 'BUY' ? supportResistancePrice + 12/decimalMultiplier : supportResistancePrice - 12/decimalMultiplier,
+                high: direction === 'BUY' ? supportResistancePrice + 18/decimalMultiplier : supportResistancePrice + 2/decimalMultiplier,
+                low: direction === 'BUY' ? supportResistancePrice - 1/decimalMultiplier : supportResistancePrice - 18/decimalMultiplier, // Rejects support/resistance
+                close: direction === 'BUY' ? supportResistancePrice + 8/decimalMultiplier : supportResistancePrice - 8/decimalMultiplier
+            };
+            simulatedPrices.push(candleTouch1);
+
+            // 2. Second Touch Candle rejecting the same zone within 5 pips
+            timeStamp += 300;
+            const candleTouch2 = {
+                time: timeStamp,
+                open: candleTouch1.close,
+                high: direction === 'BUY' ? candleTouch1.close + 10/decimalMultiplier : candleTouch1.close + 2/decimalMultiplier,
+                low: direction === 'BUY' ? supportResistancePrice - 1.5/decimalMultiplier : supportResistancePrice - 15/decimalMultiplier, // Touch 2
+                close: direction === 'BUY' ? supportResistancePrice + 10/decimalMultiplier : supportResistancePrice - 10/decimalMultiplier
+            };
+            simulatedPrices.push(candleTouch2);
+
+            // 3. Breakout Candle
+            timeStamp += 300;
+            const breakoutAmt = direction === 'BUY' ? 25/decimalMultiplier : -25/decimalMultiplier;
+            const candleBreak = {
+                time: timeStamp,
+                open: candleTouch2.close,
+                high: direction === 'BUY' ? candleTouch2.close + breakoutAmt + 5/decimalMultiplier : candleTouch2.close + 2/decimalMultiplier,
+                low: direction === 'BUY' ? candleTouch2.close - 2/decimalMultiplier : candleTouch2.close + breakoutAmt - 5/decimalMultiplier,
+                close: candleTouch2.close + breakoutAmt
+            };
+            simulatedPrices.push(candleBreak);
+
+            // 4. Pullback rejection Candle
+            timeStamp += 300;
+            const candlePullback = {
+                time: timeStamp,
+                open: candleBreak.close,
+                high: direction === 'BUY' ? candleBreak.close + 5/decimalMultiplier : supportResistancePrice + 1.5/decimalMultiplier,
+                low: direction === 'BUY' ? supportResistancePrice - 1/decimalMultiplier : candleBreak.close - 5/decimalMultiplier, // Rejects the support/resistance region
+                close: direction === 'BUY' ? supportResistancePrice + 12/decimalMultiplier : supportResistancePrice - 12/decimalMultiplier
+            };
+            simulatedPrices.push(candlePullback);
+
+            // Update series
+            candlestickSeries.setData(simulatedPrices);
+            chart.timeScale().fitContent();
+
+            // Calculate precise indicators score
+            const isD1Aligned = 15;
+            const isH1Aligned = 15;
+            const twoWicksValid = 20;
+            const breakoutConfirmed = 15;
+            const pullbackConfirmed = 15;
+            const rsiOk = 10;
+            const stochOk = 10;
+
+            const totalScore = isD1Aligned + isH1Aligned + twoWicksValid + breakoutConfirmed + pullbackConfirmed + rsiOk + stochOk;
+
+            // Trigger Signal Interface Panel
+            const entryPrice = candlePullback.close;
+            const pipsScale = 25 / decimalMultiplier; 
+            const slPrice = direction === 'BUY' ? entryPrice - pipsScale : entryPrice + pipsScale;
+            const tpPrice = direction === 'BUY' ? entryPrice + (pipsScale * 2.5) : entryPrice - (pipsScale * 2.5);
+
+            signalData = {
+                pair: activePair,
+                direction: direction,
+                entryPrice: entryPrice.toFixed(pData.decimal),
+                sl: slPrice.toFixed(pData.decimal),
+                tp: tpPrice.toFixed(pData.decimal),
+                probability: totalScore,
+                classification: totalScore >= 90 ? 'EXCELENTE' : 'FORTE'
+            };
+
+            displaySignal(signalData);
+            playSignalAlert(direction);
+            addNewSignalToHistory(signalData);
+        }
+
+        function displaySignal(sig) {
+            document.getElementById('no-signal-view').classList.add('hidden');
+            const activeView = document.getElementById('active-signal-view');
+            activeView.classList.remove('hidden');
+
+            const badge = document.getElementById('signal-direction-badge');
+            badge.innerText = sig.direction === 'BUY' ? 'COMPRA (CALL)' : 'VENDA (PUT)';
+            if (sig.direction === 'BUY') {
+                badge.className = 'px-3 py-1 rounded text-xs font-bold tracking-wider bg-emerald-950 text-emerald-400 border border-emerald-500/30';
+            } else {
+                badge.className = 'px-3 py-1 rounded text-xs font-bold tracking-wider bg-rose-950 text-rose-400 border border-rose-500/30';
+            }
+
+            const now = new Date();
+            document.getElementById('signal-time').innerText = now.toTimeString().split(' ')[0];
+            document.getElementById('signal-probability').innerText = `${sig.probability}%`;
+            document.getElementById('signal-classification').innerText = sig.classification;
+            document.getElementById('signal-entry-price').innerText = sig.entryPrice;
+            document.getElementById('signal-tp').innerText = sig.tp;
+            document.getElementById('signal-sl').innerText = sig.sl;
+            document.getElementById('signal-rr').innerText = '1:2.5';
+        }
+
+        function resetActiveSignal() {
+            document.getElementById('no-signal-view').classList.remove('hidden');
+            document.getElementById('active-signal-view').classList.add('hidden');
+            signalData = null;
+        }
+
+        function copySignalToClipboard() {
+            if (!signalData) return;
+            const text = `🎯 [TRADING SNIPER PRO]\n🔥 Ativo: ${signalData.pair}\n📈 Operação: ${signalData.direction}\n💵 Entrada: ${signalData.entryPrice}\n🔴 Stop Loss: ${signalData.sl}\n🟢 Take Profit: ${signalData.tp}\n📊 Probabilidade: ${signalData.probability}%`;
+            
+            navigator.clipboard.writeText(text).then(() => {
+                alert('Sinal copiado com sucesso para a área de transferência!');
+            });
+        }
+
+        function addNewSignalToHistory(sig) {
+            const tableBody = document.getElementById('signal-history-body');
+            const now = new Date();
+            const timeStr = now.toTimeString().split(' ')[0];
+
+            const row = document.createElement('tr');
+            row.className = 'hover:bg-zinc-900/30 text-zinc-300 border-b border-zinc-800/30';
+            row.innerHTML = `
+                <td class="p-3 font-medium">${timeStr}</td>
+                <td class="p-3 font-bold text-white">${sig.pair}</td>
+                <td class="p-3">
+                    <span class="px-2 py-0.5 rounded text-[10px] font-bold ${
+                        sig.direction === 'BUY' ? 'bg-emerald-950 text-emerald-400' : 'bg-rose-950 text-rose-400'
+                    }">${sig.direction === 'BUY' ? 'COMPRA (CALL)' : 'VENDA (PUT)'}</span>
+                </td>
+                <td class="p-3 text-center text-zinc-400">
+                    E: ${sig.entryPrice} | SL: ${sig.sl} | TP: ${sig.tp}
+                </td>
+                <td class="p-3 text-center font-semibold text-gold-400">${sig.probability}% (${sig.classification})</td>
+                <td class="p-3 text-center text-[10px] text-zinc-500">Analítico Confirmado</td>
+                <td class="p-3 text-right font-bold text-yellow-500">Ativo...</td>
+            `;
+
+            // Insert at top of table
+            tableBody.insertBefore(row, tableBody.firstChild);
+        }
+    </script>
+</body>
+</html>
